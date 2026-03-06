@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart PDF Store - Adam V2 Professional</title>
+    <style>
+        :root {
+            --bg-dark: #0b0e11;
+            --card-bg: #1e2329;
+            --accent-green: #28a745;
+            --meta-orange: #f6851b;
+            --text-white: #ffffff;
+            --text-gray: #848e9c;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-white);
+            margin: 0;
+            padding-bottom: 80px;
+        }
+
+        /* تنسيق الشاشات الترحيبية */
+        .overlay {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-dark); z-index: 2000; display: flex; 
+            flex-direction: column; align-items: center; justify-content: center; 
+            padding: 20px; text-align: center;
+        }
+
+        .btn-action {
+            background: var(--meta-orange); color: white; border: none;
+            padding: 15px 40px; border-radius: 30px; font-weight: bold;
+            cursor: pointer; font-size: 18px; margin-top: 20px; width: 80%; max-width: 300px;
+        }
+
+        input, textarea {
+            width: 90%; max-width: 350px; padding: 12px; margin: 10px 0;
+            border-radius: 10px; border: 1px solid #444; background: #2b2f36; color: white;
+            text-align: center;
+        }
+
+        /* المتجر والبطاقات */
+        .header { background: var(--card-bg); padding: 15px; position: sticky; top: 0; z-index: 100; box-shadow: 0 4px 10px rgba(0,0,0,0.3); }
+        .card {
+            background: var(--card-bg); padding: 15px; border-radius: 15px;
+            margin: 15px; display: flex; justify-content: space-between;
+            align-items: center; border: 1px solid #2b2f36;
+        }
+
+        /* الزر المرتفع للوصف */
+        .info-btn {
+            background: #4a4a4a; color: white; border: none; border-radius: 50%;
+            width: 22px; height: 22px; font-size: 12px; cursor: pointer;
+            display: inline-flex; align-items: center; justify-content: center;
+            vertical-align: middle; margin-right: 8px; box-shadow: 0 2px 5px rgba(0,0,0,0.5);
+        }
+
+        .buy-btn { background: var(--accent-green); color: white; border: none; padding: 10px 20px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+
+        /* نافذة الوصف المنبثقة */
+        .desc-popup {
+            display: none; position: fixed; bottom: 85px; left: 5%; width: 90%;
+            background: white; color: #333; padding: 20px; border-radius: 15px;
+            z-index: 3000; box-shadow: 0 -5px 20px rgba(0,0,0,0.5);
+            animation: slideIn 0.3s ease-out;
+        }
+
+        @keyframes slideIn { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        .bottom-nav { position: fixed; bottom: 0; width: 100%; background: var(--card-bg); display: flex; padding: 12px 0; border-top: 1px solid #333; }
+        .nav-item { flex: 1; text-align: center; cursor: pointer; color: var(--text-gray); font-size: 12px; }
+    </style>
+</head>
+<body>
+
+    <div id="step1" class="overlay">
+        <img src="https://upload.wikimedia.org/wikipedia/commons/3/36/MetaMask_Fox.svg" width="100">
+        <h1>موقعي</h1>
+        <p>هذا الموقع يعمل بالعملات الرقمية</p>
+        <p style="color: var(--text-gray);">يرجى تحميل Meta Mask أولاً</p>
+        <button class="btn-action" onclick="goToStep(2)">أنا جاهز</button>
+    </div>
+
+    <div id="step2" class="overlay" style="display:none;">
+        <h2>ربط الحساب</h2>
+        <p>أدخل عنوان محفظتك لمرة واحدة فقط:</p>
+        <input type="text" id="walletInput" placeholder="0x...">
+        <button class="btn-action" onclick="goToStep(3)">حفظ والمتابعة</button>
+    </div>
+
+    <div id="step3" class="overlay" style="display:none;">
+        <h2>التحقق من الهوية</h2>
+        <p>أدخل الرمز السري المكون من 8 خانات:</p>
+        <input type="password" id="adminCodeInput" placeholder="********">
+        <button class="btn-action" onclick="finalizeLogin()">دخول للمتجر</button>
+    </div>
+
+    <div id="store-ui" style="display:none;">
+        <header class="header">
+            <input type="text" id="searchInput" style="width:100%;" placeholder="Search..." onkeyup="search()">
+        </header>
+        <div id="projectContainer"></div>
+        
+        <nav class="bottom-nav">
+            <div class="nav-item">🏠<br>الرئيسية</div>
+            <div class="nav-item" style="color:var(--accent-green); font-weight:bold;" onclick="openAddModal()">➕<br>إضافة مشروع</div>
+            <div class="nav-item">📁<br>مشاريعك</div>
+        </nav>
+    </div>
+
+    <div id="addModal" class="overlay" style="display:none; background: rgba(0,0,0,0.9);">
+        <div style="background: var(--card-bg); padding: 20px; border-radius: 20px; width: 90%;">
+            <h3>نشر مشروع جديد</h3>
+            <input type="text" id="pTitle" placeholder="عنوان الكتاب">
+            <textarea id="pDesc" placeholder="الوصف" style="width:90%; height:80px; border-radius:10px;"></textarea>
+            <input type="number" id="pPrice" placeholder="السعر">
+            <button class="btn-action" style="background:var(--accent-green);" onclick="publish()">نشر الآن</button>
+            <p onclick="closeAddModal()" style="color:red; cursor:pointer; margin-top:10px;">إلغاء</p>
+        </div>
+    </div>
+
+    <div id="descPopup" class="desc-popup" onclick="this.style.display='none'">
+        <strong>وصف الكتاب:</strong>
+        <p id="descText" style="margin-top: 10px;"></p>
+    </div>
+
+    <script>
+        let projects = JSON.parse(localStorage.getItem('adam_v2_final')) || [];
+        let isAdmin = false;
+
+        window.onload = function() {
+            if (localStorage.getItem('user_wallet')) {
+                // إذا كانت المحفظة محفوظة، نذهب مباشرة لخطوة الرمز السري
+                document.getElementById('step1').style.display = 'none';
+                document.getElementById('step3').style.display = 'flex';
+            }
+        };
+
+        function goToStep(n) {
+            document.getElementById('step1').style.display = 'none';
+            document.getElementById('step2').style.display = (n === 2) ? 'flex' : 'none';
+            document.getElementById('step3').style.display = (n === 3) ? 'flex' : 'none';
+            if(n === 3) {
+                const w = document.getElementById('walletInput').value;
+                if(w) localStorage.setItem('user_wallet', w);
+            }
+        }
+
+        function finalizeLogin() {
+            const code = document.getElementById('adminCodeInput').value;
+            // الرمز السري الخاص بك كما طلبته: ADAM2000
+            if (code === "ADAM2000") {
+                isAdmin = true;
+                alert("مرحباً يا آدم! تم تفعيل وضع الأدمن (النشر المجاني متاح).");
+            }
+            document.getElementById('step3').style.display = 'none';
+            document.getElementById('store-ui').style.display = 'block';
+            render();
+        }
+
+        function render(data = projects) {
+            const container = document.getElementById('projectContainer');
+            container.innerHTML = data.length === 0 ? '<p style="text-align:center;">لا توجد مشاريع حالياً</p>' : '';
+            data.forEach(p => {
+                container.innerHTML += `
+                    <div class="card">
+                        <div>
+                            <b>${p.title}</b> 
+                            <button class="info-btn" onclick="showPop('${p.desc}')">i</button>
+                        </div>
+                        <button class="buy-btn">شراء ${p.price}$</button>
+                    </div>
+                `;
+            });
+        }
+
+        function showPop(txt) {
+            document.getElementById('descText').innerText = txt;
+            document.getElementById('descPopup').style.display = 'block';
+        }
+
+        function openAddModal() {
+            document.getElementById('addModal').style.display = 'flex';
+            document.getElementById('pPrice').value = isAdmin ? "0" : "";
+        }
+
+        function closeAddModal() { document.getElementById('addModal').style.display = 'none'; }
+
+        function publish() {
+            const t = document.getElementById('pTitle').value;
+            const d = document.getElementById('pDesc').value;
+            const p = document.getElementById('pPrice').value;
+
+            if (!isAdmin && (p === "0" || p === "")) {
+                alert("المستخدم العادي لا يمكنه النشر مجاناً!");
+                return;
+            }
+
+            if(t && d && p !== "") {
+                projects.unshift({ title: t, desc: d, price: p });
+                localStorage.setItem('adam_v2_final', JSON.stringify(projects));
+                render();
+                closeAddModal();
+            }
+        }
+
+        function search() {
+            const v = document.getElementById('searchInput').value.toLowerCase();
+            const f = projects.filter(p => p.title.toLowerCase().includes(v) || p.desc.toLowerCase().includes(v));
+            render(f);
+        }
+    </script>
+</body>
+</html>
